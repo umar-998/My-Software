@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [feature/sprint-01-foundation]
+    branches: [feature/sprint-01-foundation, feature/sprint-02-auth-workspaces]
   pull_request:
     branches: [develop]
 
