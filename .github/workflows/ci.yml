@@ -2,9 +2,17 @@ name: CI
 
 on:
   push:
-    branches: [feature/sprint-01-foundation]
+    branches:
+      - develop
+      - feature/sprint-01-foundation
+      - feature/sprint-02-auth-database
   pull_request:
-    branches: [develop]
+    branches:
+      - develop
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   frontend-build:
@@ -17,6 +25,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
       - run: npm install
       - run: npm run build
 
@@ -27,6 +37,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
       - run: python -m pip install -r backend/requirements.txt
       - run: python -m pytest backend/tests -q
         env:
