@@ -47,18 +47,28 @@ async function handleRequest({request,env}:Ctx):Promise<Response> {
   const path=new URL(request.url).pathname;
   if(path==="/api/v1/health" && request.method==="GET") return json({status:"ok",service:"my-software-api"});
   if(path==="/api/v1/auth/signup" && request.method==="POST") {
-    const data=await body(request); if(!data)return fail("Invalid JSON body",400);
-    const email=String(data.email??"").trim().toLowerCase(), name=String(data.full_name??"").trim(), password=String(data.password??"");
-    if(email.length<5||email.length>320||!/^\S+@\S+\.\S+$/.test(email))return fail("Enter a valid email address",422);
-    if(name.length<2||name.length>120)return fail("Full name must be 2 to 120 characters",422);
-    if(password.length<10||password.length>128)return fail("Password must be 10 to 128 characters",422);
-    const existing=await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(email).first();
-    if(existing)return fail("An account with this email already exists",409);
-    const hashed=await passwordHash(password);
+    let signupStage = "reading request";
     try {
-      const result=await env.DB.prepare("INSERT INTO users(email,full_name,password_salt,password_hash,is_active,created_at) VALUES(?,?,?,?,1,datetime('now'))").bind(email,name,hashed.salt,hashed.hash).run();
-      return json({id:Number(result.meta.last_row_id),email,full_name:name},201);
-    } catch (error) { console.error("Signup database insert failed", error); return fail("Could not create account. Please try again.",500); }
+      const data=await body(request); if(!data)return fail("Invalid JSON body",400);
+      signupStage = "validating fields";
+      const email=String(data.email??"").trim().toLowerCase(), name=String(data.full_name??"").trim(), password=String(data.password??"");
+      if(email.length<5||email.length>320||!/^\\S+@\\S+\\.\\S+$/.test(email))return fail("Enter a valid email address",422);
+      if(name.length<2||name.length>120)return fail("Full name must be 2 to 120 characters",422);
+      if(password.length<10||password.length>128)return fail("Password must be 10 to 128 characters",422);
+      signupStage = "checking existing account";
+      const existing=await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(email).first();
+      if(existing)return fail("An account with this email already exists",409);
+      signupStage = "creating password hash";
+      const hashed=await passwordHash(password);
+      signupStage = "saving account in database";
+      try {
+        const result=await env.DB.prepare("INSERT INTO users(email,full_name,password_salt,password_hash,is_active,created_at) VALUES(?,?,?,?,1,datetime('now'))").bind(email,name,hashed.salt,hashed.hash).run();
+        return json({id:Number(result.meta.last_row_id),email,full_name:name},201);
+      } catch (error) { console.error("Signup database insert failed", error); return fail("Could not create account. Please try again.",500); }
+    } catch (error) {
+      console.error("Signup failed during " + signupStage, error);
+      return fail("Signup failed during: " + signupStage + ".",500);
+    }
   }
   if(path==="/api/v1/auth/login" && request.method==="POST") {
     const data=await body(request); if(!data)return fail("Invalid JSON body",400);
