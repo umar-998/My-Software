@@ -6,7 +6,7 @@ type TokenResponse = { access_token: string; token_type: string; expires_in: num
 type Business = { id: number; name: string; business_type: string; role: string };
 type AuthMode = "login" | "signup";
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.PROD ? "" : "http://127.0.0.1:8000")).replace(/\/$/, "");
 
 async function api<T>(path: string, options: RequestInit = {}, token?: string): Promise<T> {
   const headers = new Headers(options.headers);
