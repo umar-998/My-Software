@@ -67,7 +67,8 @@ async function handleRequest({request,env}:Ctx):Promise<Response> {
       } catch (error) { console.error("Signup database insert failed", error); return fail("Could not create account. Please try again.",500); }
     } catch (error) {
       console.error("Signup failed during " + signupStage, error);
-      return fail("Signup failed during: " + signupStage + ".",500);
+      const reason = error instanceof Error ? error.name + ": " + error.message.slice(0,160) : "Unknown runtime error";
+      return fail("Signup failed during: " + signupStage + " (" + reason + ").",500);
     }
   }
   if(path==="/api/v1/auth/login" && request.method==="POST") {
