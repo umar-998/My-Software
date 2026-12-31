@@ -13,12 +13,24 @@ async function api<T>(path: string, options: RequestInit = {}, token?: string): 
   if (options.body) headers.set("Content-Type", "application/json");
   if (token) headers.set("Authorization", `Bearer ${token}`);
   const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
-  const payload = await response.json().catch(() => ({}));
+  const responseText = await response.text();
+  let payload: { detail?: unknown } = {};
+  try {
+    payload = responseText ? JSON.parse(responseText) as { detail?: unknown } : {};
+  } catch {
+    // A non-JSON response usually means the request failed before reaching the API handler.
+  }
   if (!response.ok) {
     const detail = payload.detail;
-    throw new Error(typeof detail === "string" ? detail : "Request failed. Please try again.");
+    const fallback = `Server returned HTTP ${response.status}. Please try again.`;
+    throw new Error(typeof detail === "string" ? detail : fallback);
   }
-  return payload as T;
+  if (!responseText) return {} as T;
+  try {
+    return JSON.parse(responseText) as T;
+  } catch {
+    throw new Error("The server returned an unreadable response. Please try again.");
+  }
 }
 
 export default function App() {
