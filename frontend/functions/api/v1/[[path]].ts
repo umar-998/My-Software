@@ -40,7 +40,7 @@ async function body(request:Request) { try { return await request.json() as Reco
 async function userRow(db:D1Database,id:number) {
   return db.prepare("SELECT id,email,full_name FROM users WHERE id=? AND is_active=1").bind(id).first<{id:number,email:string,full_name:string}>();
 }
-export async function onRequest({request,env}:Ctx):Promise<Response> {
+async function handleRequest({request,env}:Ctx):Promise<Response> {
   if(request.method==="OPTIONS") return new Response(null,{status:204,headers:{"Allow":"GET,POST,OPTIONS"}});
   if(!env.DB) return fail("Database binding DB is not configured.",503);
   if(!env.JWT_SECRET || env.JWT_SECRET.length<32) return fail("API secret is not configured.",503);
@@ -58,7 +58,7 @@ export async function onRequest({request,env}:Ctx):Promise<Response> {
     try {
       const result=await env.DB.prepare("INSERT INTO users(email,full_name,password_salt,password_hash,is_active,created_at) VALUES(?,?,?,?,1,datetime('now'))").bind(email,name,hashed.salt,hashed.hash).run();
       return json({id:Number(result.meta.last_row_id),email,full_name:name},201);
-    } catch { return fail("Could not create account. Please try again.",500); }
+    } catch (error) { console.error("Signup database insert failed", error); return fail("Could not create account. Please try again.",500); }
   }
   if(path==="/api/v1/auth/login" && request.method==="POST") {
     const data=await body(request); if(!data)return fail("Invalid JSON body",400);
@@ -87,4 +87,14 @@ export async function onRequest({request,env}:Ctx):Promise<Response> {
     return json({id:businessId,name,business_type:type,role:"owner"},201);
   }
   return fail("Not found",404);
+}
+
+
+export async function onRequest(context: Ctx): Promise<Response> {
+  try {
+    return await handleRequest(context);
+  } catch (error) {
+    console.error("Unhandled API request error", error);
+    return fail("The server encountered an unexpected error. Please try again.", 500);
+  }
 }
